@@ -33,26 +33,25 @@
   const sheet = document.createElement('div')
   sheet.className = 'tap-preview-sheet' + (cfg.placement === 'center' ? ' centered' : '')
   sheet.style.display = 'none'
-  document.body.appendChild(sheet)
 
-  // Block page scroll ONLY for swipes that start outside the sheet. The old
-  // `body { overflow: hidden }` lock was too blunt: on some mobile browsers
-  // (notably Firefox Android) it eats the gesture entirely, so even the
-  // sheet's own scroll area never received it. A non-passive touchmove gate
-  // with preventDefault for outside-targets is precise and keeps the
-  // definition scroller working.
+  // The SPA router rewrites the body on in-site navigation, wiping the sheet
+  // (a direct body child) while this script keeps running with its original
+  // references — after one internal nav the popup silently detached. Reattach
+  // before showing.
+  function ensureAttached() {
+    if (!sheet.isConnected) document.body.appendChild(sheet)
+  }
+  ensureAttached()
+
+  // Scrolling is fully native from here: the definition area scrolls itself
+  // (overflow + overscroll-behavior: contain stop the chain to the page) and
+  // no script intercepts touch events. Every custom scroll fix (body locks,
+  // touchmove gates) ended up defeating the native scroller on real devices.
 
   function close() {
     sheet.style.display = 'none'
     sheet.dataset.target = ''
   }
-
-  document.addEventListener('touchmove', (e) => {
-    if (sheet.style.display === 'none') return
-    if (!(e.target.closest && e.target.closest('.tap-preview-sheet'))) {
-      e.preventDefault()
-    }
-  }, { passive: false })
 
   function matches(link) {
     if (cfg.prefixes.length === 0) return true
@@ -64,6 +63,7 @@
   }
 
   async function show(link) {
+    ensureAttached()
     sheet.dataset.target = link.href
     sheet.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--gray,#888)">Loading…</div>'
     sheet.style.display = 'block'
