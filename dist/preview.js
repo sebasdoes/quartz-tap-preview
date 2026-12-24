@@ -24,7 +24,7 @@
     '.tap-preview-head h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere;}' +
     '.tap-preview-open{flex:none;text-decoration:none;cursor:pointer;border:1px solid var(--secondary,#7b97aa);color:var(--secondary,#7b97aa);border-radius:6px;padding:.25rem .7rem;font-size:.85rem;background:transparent;}' +
     '.tap-preview-open:hover{color:var(--tertiary,#84a59d);border-color:var(--tertiary,#84a59d);}' +
-    '.tap-preview-content{flex:1;min-height:0;overflow-y:auto;font-size:.95rem;line-height:1.5rem;}' +
+    '.tap-preview-content{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;font-size:.95rem;line-height:1.5rem;}' +
     '.tap-preview-content article h1.article-title{display:none;}'
   document.head.appendChild(styleEl)
 
@@ -35,7 +35,41 @@
   sheet.style.display = 'none'
   document.body.appendChild(sheet)
 
-  function close() { sheet.style.display = 'none'; sheet.dataset.target = '' }
+  function close() {
+    sheet.style.display = 'none'
+    sheet.dataset.target = ''
+    if (bodyLocked) {
+      document.body.style.overflow = prevBodyOverflow
+      document.documentElement.style.overflow = prevRootOverflow
+      bodyLocked = false
+    }
+  }
+
+  // Freeze the page behind while the sheet is open, so swipes scroll the
+  // definition area only (scroll chaining alone isn't enough on some
+  // mobile browsers). Restore on close AND on SPA navigation — the sheet
+  // element gets wiped by the router's DOM swap, but this body style
+  // would otherwise stick and lock the next page's scrolling.
+  let bodyLocked = false
+  let prevBodyOverflow = ''
+  let prevRootOverflow = ''
+
+  function lock() {
+    if (bodyLocked) return
+    prevBodyOverflow = document.body.style.overflow
+    prevRootOverflow = document.documentElement.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.documentElement.style.overflow = 'hidden'
+    bodyLocked = true
+  }
+
+  window.addEventListener('nav', () => {
+    if (bodyLocked) {
+      document.body.style.overflow = prevBodyOverflow
+      document.documentElement.style.overflow = prevRootOverflow
+      bodyLocked = false
+    }
+  })
 
   function matches(link) {
     if (cfg.prefixes.length === 0) return true
@@ -50,6 +84,7 @@
     sheet.dataset.target = link.href
     sheet.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--gray,#888)">Loading…</div>'
     sheet.style.display = 'block'
+    lock()
     try {
       const url = new URL(link.href, location.href)
       url.hash = ''
