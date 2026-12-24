@@ -42,14 +42,27 @@ export function TapPreview(userOptions = {}) {
       return [] // script-only plugin: assets below ship without transforms
     },
 
-    externalResources() {
+    externalResources(ctx) {
+      // On subpath deployments (GitHub Pages /blog), resource `src` values are
+      // used as-is — plugins must prefix the configured baseUrl themselves.
+      const resolvedSrc = (() => {
+        try {
+          const base = ctx && ctx.cfg && ctx.cfg.baseUrl && typeof ctx.cfg.baseUrl === "object"
+            ? (ctx.cfg.baseUrl.toString() || "")
+            : ""
+          return base ? (base.endsWith("/") ? base + "static/plugins/quartz-tap-preview/preview.js" : base + "/static/plugins/quartz-tap-preview/preview.js") : scriptSrc
+        } catch (err) {
+          return scriptSrc
+        }
+      })()
+
       return {
         additionalHead: [
           `<script>window.__tapPreviewCfg = [${codes}]</scr` + `ipt>`,
         ],
         js: [
           {
-            src: scriptSrc,
+            src: resolvedSrc,
             contentType: "external",
             loadTime: "afterDOMReady",
           },
