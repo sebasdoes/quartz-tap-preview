@@ -19,5 +19,15 @@
     "popover",
     "mobile",
     "glossary"
-  ]
+  ],
+  "quartz": {
+    "name": "quartz-tap-preview",
+    "displayName": "Tap Preview",
+    "category": "transformer",
+    "version": "1.0.0",
+    "quartzVersion": ">=5.0.0",
+    "dependencies": [],
+    "defaultOrder": 60,
+    "defaultEnabled": true
+  }
 }
