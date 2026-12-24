@@ -39,8 +39,11 @@
 
   function matches(link) {
     if (cfg.prefixes.length === 0) return true
+    // Substring match: deployed paths carry the baseUrl subpath (e.g.
+    // /blog/glossary/x), so a leading prefix like "/glossary/" must match
+    // anywhere in the pathname.
     let p = decodeURIComponent(new URL(link.href, location.href).pathname).toLowerCase()
-    return cfg.prefixes.some((pre) => p.indexOf(pre.toLowerCase()) === 0)
+    return cfg.prefixes.some((pre) => p.indexOf(pre.toLowerCase()) !== -1)
   }
 
   async function show(link) {
