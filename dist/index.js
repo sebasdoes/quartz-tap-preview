@@ -45,8 +45,9 @@ export function TapPreview(userOptions = {}) {
     externalResources(ctx) {
       // Resource srcs are used verbatim, so subpath deployments need the full
       // URL. Quartz stores baseUrl without scheme/trailing slash
-      // ("sebasdoes.github.io/blog") — mirror Head.tsx's construction.
-      const base = ctx && ctx.cfg && ctx.cfg.baseUrl
+      // ("sebasdoes.github.io/blog") in cfg.configuration.baseUrl — mirror
+      // Head.tsx's construction.
+      const base = (ctx && ctx.cfg && ((ctx.cfg.configuration && ctx.cfg.configuration.baseUrl) || ctx.cfg.baseUrl)) || ""
       const resolvedSrc = base ? `https://${base}/static/plugins/quartz-tap-preview/preview.js` : scriptSrc
 
       return {
