@@ -63,19 +63,27 @@
     return cfg.prefixes.some((pre) => p.indexOf(pre.toLowerCase()) !== -1)
   }
 
+  // Persistent sheet children: CSS + a body wrapper. Both survive reattachment
+  // and are never wiped — only the wrapper's children change per preview.
+  const cssEl = document.createElement('style')
+  cssEl.className = 'tap-preview-style'
+  cssEl.textContent = CSS
+
+  const bodyWrap = document.createElement('div')
+  bodyWrap.className = 'tap-preview-bodywrap'
+  bodyWrap.style.flex = '1'
+  bodyWrap.style.minHeight = '0'
+  bodyWrap.style.display = 'flex'
+  bodyWrap.style.flexDirection = 'column'
+  bodyWrap.style.overflow = 'hidden'
+
   async function show(link) {
     ensureAttached()
-    // The SPA router also rewrites the <head>, dropping the style element —
-    // carry the CSS inside the sheet itself so it survives any reattachment.
-    if (!sheet.querySelector('style.tap-preview-style')) {
-      const cssEl = document.createElement('style')
-      cssEl.className = 'tap-preview-style'
-      cssEl.textContent = CSS
-      sheet.prepend(cssEl)
-    }
+    if (!sheet.querySelector('style.tap-preview-style')) sheet.appendChild(cssEl)
+    if (!sheet.querySelector('.tap-preview-bodywrap')) sheet.appendChild(bodyWrap)
     sheet.dataset.target = link.href
-    sheet.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--gray,#888)">Loading…</div>'
-    sheet.style.display = 'block'
+    bodyWrap.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--gray,#888)">Loading…</div>'
+    sheet.style.display = 'flex'
     try {
       const url = new URL(link.href, location.href)
       url.hash = ''
@@ -95,11 +103,10 @@
       const content = document.createElement('div')
       content.className = 'tap-preview-content'
       for (const elt of [...doc.querySelectorAll('.popover-hint')]) content.appendChild(elt)
-      sheet.innerHTML = ''
-      sheet.dataset.target = link.href
-      sheet.appendChild(head)
-      sheet.appendChild(content)
-      sheet.scrollTop = 0
+      bodyWrap.innerHTML = ''
+      bodyWrap.appendChild(head)
+      bodyWrap.appendChild(content)
+      content.scrollTop = 0
     } catch (err) {
       close()
     }
