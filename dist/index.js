@@ -120,36 +120,27 @@ export function TapPreview(userOptions = {}) {
                   }
                 }
 
-                let tapStart = null
-
-                function onTapStart(e) {
+                // Tap flow: the click event is the single trigger — SPA routers and
+                // browsers both honor preventDefault() on the link's click, so the
+                // preview opens in place of navigation without fighting touch
+                // event synthesis.
+                document.addEventListener('click', (e) => {
                   const link = e.target.closest && e.target.closest('a.internal')
-                  tapStart = link && matches(link) ? { href: link.href, x: e.touches[0].clientX, y: e.touches[0].clientY } : null
-                }
-
-                function onTapEnd(e) {
-                  if (!tapStart) return
-                  const t = e.changedTouches[0]
-                  const moved = Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y)
-                  const link = e.target.closest && e.target.closest('a.internal')
-                  const isSame = link && link.href === tapStart.href
-                  const insideSheet = !!e.target.closest('.tap-preview-sheet')
-                  if (!isSame) { tapStart = null; if (!insideSheet) close(); return }
-                  if (moved > 12) { tapStart = null; return } // scroll gesture
+                  if (!link || !matches(link)) {
+                    if (sheet.style.display !== 'none' && !(e.target.closest && e.target.closest('.tap-preview-sheet'))) close()
+                    return
+                  }
+                  if (e.target.closest('.tap-preview-sheet')) return // taps inside the sheet: nothing (Open handled above via navigate)
                   e.preventDefault()
                   show(link)
-                  tapStart = null
-                }
+                })
 
-                document.addEventListener('touchstart', onTapStart, { passive: true })
-                document.addEventListener('touchend', onTapEnd)
-
-                // close on backdrop; navigate when "Open" is clicked
+                // "Open page" navigates and closes the sheet
                 document.addEventListener('click', (e) => {
                   if (sheet.style.display === 'none') return
                   if (e.target.closest && e.target.closest('.tap-preview-open')) { close(); return }
                   if (!e.target.closest('.tap-preview-sheet')) close()
-                })
+                }, true)
               })()
             `,
             contentType: "inline",
