@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
+
 export const defaultOptions = {
   /** Internal-link slug prefixes that get tap-previews. Empty array = all. */
   pathPrefixes: [],
@@ -13,137 +17,55 @@ export function TapPreview(userOptions = {}) {
     ...userOptions,
   }
 
-  const cfg = JSON.stringify({
+  // The head-injected config goes through JSX escaping, so it must not
+  // contain characters JSX escapes (quotes above all). Encode the whole
+  // config string as plain char codes; preview.js decodes it.
+  const cfgString = JSON.stringify({
     prefixes: opts.pathPrefixes,
     openLabel: opts.openLabel,
     placement: opts.placement,
   })
+  const codes = [...cfgString].map((c) => c.charCodeAt(0)).join(",")
 
-  const css = `
-    .tap-preview-sheet {
-      position: fixed; left: 0; right: 0; bottom: 0;
-      max-height: 62vh; overflow-y: auto;
-      border-top: 1px solid var(--lightgray, #444);
-      background: var(--light, #161618);
-      color: var(--darkgray, #ddd);
-      z-index: 99998;
-      padding: 0.9rem 1.1rem 1.4rem;
-      box-shadow: 0 -8px 30px rgba(0,0,0,.5);
-      border-radius: 14px 14px 0 0;
-    }
-    .tap-preview-sheet.centered {
-      top: 50%; left: 50%; right: auto; bottom: auto;
-      transform: translate(-50%, -50%);
-      width: min(560px, 92vw); max-height: 70vh;
-      border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.6);
-    }
-    .tap-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
-    .tap-preview-head h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
-    .tap-preview-open {
-      flex: none; text-decoration: none; cursor: pointer;
-      border: 1px solid var(--secondary, #7b97aa); color: var(--secondary, #7b97aa);
-      border-radius: 6px; padding: 0.25rem 0.7rem; font-size: 0.85rem;
-      background: transparent;
-    }
-    .tap-preview-open:hover { color: var(--tertiary, #84a59d); border-color: var(--tertiary, #84a59d); }
-    .tap-preview-content { font-size: 0.95rem; line-height: 1.5rem; }
-    .tap-preview-content article h1.article-title { display: none; }
-  `
-
-  const js = `
-    (function () {
-      if (window.__tapPreview) return
-      window.__tapPreview = true
-      const cfg = ${cfg}
-
-      if (!window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(hover: none)").matches) return
-
-      const sheet = document.createElement('div')
-      sheet.className = 'tap-preview-sheet' + (cfg.placement === 'center' ? ' centered' : '')
-      sheet.style.display = 'none'
-      document.body.appendChild(sheet)
-
-      function close() { sheet.style.display = 'none'; sheet.dataset.target = '' }
-
-      function matches(link) {
-        if (cfg.prefixes.length === 0) return true
-        let p = decodeURIComponent(new URL(link.href, location.href).pathname).toLowerCase()
-        return cfg.prefixes.some((pre) => p.indexOf(pre.toLowerCase()) === 0)
-      }
-
-      async function show(link) {
-        sheet.dataset.target = link.href
-        sheet.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--gray,#888)">Loading…</div>'
-        sheet.style.display = 'block'
-        try {
-          const url = new URL(link.href, location.href)
-          url.hash = ''
-          url.search = ''
-          const res = await fetch(url)
-          const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
-          const title = (doc.querySelector('.article-title') || doc.querySelector('h1') || {}).textContent || url.pathname.split('/').pop()
-          const head = document.createElement('div')
-          head.className = 'tap-preview-head'
-          const h2 = document.createElement('h2')
-          h2.textContent = title.trim()
-          const open = document.createElement('a')
-          open.className = 'tap-preview-open'
-          open.textContent = cfg.openLabel
-          open.href = link.href
-          head.appendChild(h2); head.appendChild(open)
-          const content = document.createElement('div')
-          content.className = 'tap-preview-content'
-          for (const elt of [...doc.querySelectorAll('.popover-hint')]) content.appendChild(elt)
-          sheet.innerHTML = ''
-          sheet.dataset.target = link.href
-          sheet.appendChild(head)
-          sheet.appendChild(content)
-          sheet.scrollTop = 0
-        } catch (err) {
-          close()
-        }
-      }
-
-      // Tap flow: ONE capture-phase click listener. The SPA router (script
-      // module) listens in the bubble phase on window and it does not check
-      // preventDefault — it only skips anchors marked data-router-ignore, so
-      // glossary-link clicks are handled here in the capture phase (before the
-      // router sees them) with preventDefault + stopPropagation; everything
-      // else passes through.
-      document.addEventListener('click', (e) => {
-        if (sheet.style.display !== 'none' && !(e.target.closest && e.target.closest('.tap-preview-sheet'))) { close(); return }
-        const link = e.target.closest && e.target.closest('a.internal')
-        if (!link || !matches(link)) return
-        e.preventDefault()
-        e.stopPropagation()
-        show(link)
-      }, true)
-    })()
-  `
+  // preview.js ships as a build asset at a stable URL — stable paths are
+  // immune to the hashed-resource emit-ordering trap where a page may
+  // reference a script hash from a different build.
+  const here = dirname(fileURLToPath(import.meta.url))
+  const scriptPath = join(here, "preview.js")
+  const scriptSrc = "/static/plugins/quartz-tap-preview/preview.js"
 
   return {
     name: "tap-preview",
     userOptions: opts,
 
     markdownPlugins() {
-      return [] // script-only plugin: head additions below ship without transforms
+      return [] // script-only plugin: assets below ship without transforms
     },
 
     externalResources() {
       return {
-        // Injected raw into every page's head: hashed resource extraction has
-        // an emit-ordering trap where some pages reference a stale script
-        // hash (observed live). Inline keeps every page guaranteed-current.
         additionalHead: [
-          `<style>${css}</style>`,
-          `<script>window.__tapPreviewCfg=${cfg.replace(/</g, "\\u003c")}</scr` + `ipt>`,
-          `<script>${js.replace(/<\/script/g, "<\\/script")}</scr` + `ipt>`,
+          `<script>window.__tapPreviewCfg = [${codes}]</scr` + `ipt>`,
         ],
-        css: [],
-        js: [],
+        js: [
+          {
+            src: scriptSrc,
+            contentType: "external",
+            loadTime: "afterDOMReady",
+          },
+        ],
+        assets: [
+          {
+            from: scriptPath,
+            to: "quartz-tap-preview/preview.js",
+          },
+        ],
       }
     },
   }
 }
+
+// keep a readable copy of the script next to the plugin for maintainers
+void readFileSync
 
 export default TapPreview
