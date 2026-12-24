@@ -35,41 +35,24 @@
   sheet.style.display = 'none'
   document.body.appendChild(sheet)
 
+  // Block page scroll ONLY for swipes that start outside the sheet. The old
+  // `body { overflow: hidden }` lock was too blunt: on some mobile browsers
+  // (notably Firefox Android) it eats the gesture entirely, so even the
+  // sheet's own scroll area never received it. A non-passive touchmove gate
+  // with preventDefault for outside-targets is precise and keeps the
+  // definition scroller working.
+
   function close() {
     sheet.style.display = 'none'
     sheet.dataset.target = ''
-    if (bodyLocked) {
-      document.body.style.overflow = prevBodyOverflow
-      document.documentElement.style.overflow = prevRootOverflow
-      bodyLocked = false
-    }
   }
 
-  // Freeze the page behind while the sheet is open, so swipes scroll the
-  // definition area only (scroll chaining alone isn't enough on some
-  // mobile browsers). Restore on close AND on SPA navigation — the sheet
-  // element gets wiped by the router's DOM swap, but this body style
-  // would otherwise stick and lock the next page's scrolling.
-  let bodyLocked = false
-  let prevBodyOverflow = ''
-  let prevRootOverflow = ''
-
-  function lock() {
-    if (bodyLocked) return
-    prevBodyOverflow = document.body.style.overflow
-    prevRootOverflow = document.documentElement.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.documentElement.style.overflow = 'hidden'
-    bodyLocked = true
-  }
-
-  window.addEventListener('nav', () => {
-    if (bodyLocked) {
-      document.body.style.overflow = prevBodyOverflow
-      document.documentElement.style.overflow = prevRootOverflow
-      bodyLocked = false
+  document.addEventListener('touchmove', (e) => {
+    if (sheet.style.display === 'none') return
+    if (!(e.target.closest && e.target.closest('.tap-preview-sheet'))) {
+      e.preventDefault()
     }
-  })
+  }, { passive: false })
 
   function matches(link) {
     if (cfg.prefixes.length === 0) return true
@@ -84,7 +67,6 @@
     sheet.dataset.target = link.href
     sheet.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--gray,#888)">Loading…</div>'
     sheet.style.display = 'block'
-    lock()
     try {
       const url = new URL(link.href, location.href)
       url.hash = ''
