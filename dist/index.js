@@ -23,6 +23,10 @@ export function TapPreview(userOptions = {}) {
     name: "tap-preview",
     userOptions: opts,
 
+    markdownPlugins() {
+      return [] // script-only plugin: resources below ship without transforms
+    },
+
     externalResources() {
       return {
         css: [
