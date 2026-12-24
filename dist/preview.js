@@ -1,11 +1,32 @@
-// quartz-tap-preview runtime (touch devices only; glossary-scoped via __tapPreviewCfg)
+// quartz-tap-preview runtime (touch devices only; scoped via the cfg URL param)
 ;(function () {
   if (window.__tapPreview) return
   window.__tapPreview = true
 
-  const cfg = window.__tapPreviewCfg
-    ? JSON.parse(String.fromCharCode.apply(null, window.__tapPreviewCfg))
-    : { prefixes: [], openLabel: "Open page", placement: "bottom" }
+  // Read our own script tag's URL for the config (base64url JSON).
+  let cfg = { prefixes: [], openLabel: "Open page", placement: "bottom" }
+  try {
+    const own = (document.currentScript && document.currentScript.src) || ""
+    const q = own.match(/[?&]cfg=([A-Za-z0-9_-]+)/)
+    if (q) {
+      let b64 = q[1].replace(/-/g, "+").replace(/_/g, "/")
+      while (b64.length % 4) b64 += "="
+      cfg = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))))
+    }
+  } catch (e) {
+    // fall back to defaults (previews on all internal links)
+  }
+
+  const styleEl = document.createElement('style')
+  styleEl.textContent = '.tap-preview-sheet{position:fixed;left:0;right:0;bottom:0;max-height:62vh;overflow-y:auto;border-top:1px solid var(--lightgray,#444);background:var(--light,#161618);color:var(--darkgray,#ddd);z-index:99998;padding:.9rem 1.1rem 1.4rem;box-shadow:0 -8px 30px rgba(0,0,0,.5);border-radius:14px 14px 0 0;}' +
+    '.tap-preview-sheet.centered{top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:70vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.6);}' +
+    '.tap-preview-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.6rem;}' +
+    '.tap-preview-head h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere;}' +
+    '.tap-preview-open{flex:none;text-decoration:none;cursor:pointer;border:1px solid var(--secondary,#7b97aa);color:var(--secondary,#7b97aa);border-radius:6px;padding:.25rem .7rem;font-size:.85rem;background:transparent;}' +
+    '.tap-preview-open:hover{color:var(--tertiary,#84a59d);border-color:var(--tertiary,#84a59d);}' +
+    '.tap-preview-content{font-size:.95rem;line-height:1.5rem;}' +
+    '.tap-preview-content article h1.article-title{display:none;}'
+  document.head.appendChild(styleEl)
 
   if (!window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(hover: none)").matches) return
 

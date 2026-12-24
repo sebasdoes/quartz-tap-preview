@@ -17,22 +17,23 @@ export function TapPreview(userOptions = {}) {
     ...userOptions,
   }
 
-  // The head-injected config goes through JSX escaping, so it must not
-  // contain characters JSX escapes (quotes above all). Encode the whole
-  // config string as plain char codes; preview.js decodes it.
+  // Config rides on the script URL as base64url (URL query params are
+  // attribute-safe, and the runtime decodes it itself). preview.js parses its
+  // own src, so nothing raw ever has to pass through JSX escaping — the
+  // additionalHead approach rendered as visible text (escaped) and never ran.
   const cfgString = JSON.stringify({
     prefixes: opts.pathPrefixes,
     openLabel: opts.openLabel,
     placement: opts.placement,
   })
-  const codes = [...cfgString].map((c) => c.charCodeAt(0)).join(",")
+  const cfgParam = Buffer.from(cfgString, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 
   // preview.js ships as a build asset at a stable URL — stable paths are
   // immune to the hashed-resource emit-ordering trap where a page may
   // reference a script hash from a different build.
   const here = dirname(fileURLToPath(import.meta.url))
   const scriptPath = join(here, "preview.js")
-  const scriptSrc = "/static/plugins/quartz-tap-preview/preview.js"
+  const scriptSrc = "/static/plugins/quartz-tap-preview/preview.js?cfg=" + cfgParam
 
   return {
     name: "tap-preview",
@@ -48,12 +49,9 @@ export function TapPreview(userOptions = {}) {
       // ("sebasdoes.github.io/blog") in cfg.configuration.baseUrl — mirror
       // Head.tsx's construction.
       const base = (ctx && ctx.cfg && ((ctx.cfg.configuration && ctx.cfg.configuration.baseUrl) || ctx.cfg.baseUrl)) || ""
-      const resolvedSrc = base ? `https://${base}/static/plugins/quartz-tap-preview/preview.js` : scriptSrc
+      const resolvedSrc = base ? `https://${base}${scriptSrc}` : scriptSrc
 
       return {
-        additionalHead: [
-          `<script>window.__tapPreviewCfg = [${codes}]</scr` + `ipt>`,
-        ],
         js: [
           {
             src: resolvedSrc,
