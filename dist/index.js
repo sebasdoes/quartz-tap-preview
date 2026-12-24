@@ -120,26 +120,19 @@ export function TapPreview(userOptions = {}) {
                   }
                 }
 
-                // Tap flow: the click event is the single trigger — SPA routers and
-                // browsers both honor preventDefault() on the link's click, so the
-                // preview opens in place of navigation without fighting touch
-                // event synthesis.
+                // Tap flow: ONE capture-phase click listener. The SPA router
+                // (script module) listens in the bubble phase on window and does
+                // NOT check preventDefault — it only skips anchors marked
+                // data-router-ignore. So glossary-link clicks are handled here in
+                // the capture phase (before the router sees them) with
+                // preventDefault + stopPropagation; everything else passes through.
                 document.addEventListener('click', (e) => {
+                  if (sheet.style.display !== 'none' && !(e.target.closest && e.target.closest('.tap-preview-sheet'))) { close(); return }
                   const link = e.target.closest && e.target.closest('a.internal')
-                  if (!link || !matches(link)) {
-                    if (sheet.style.display !== 'none' && !(e.target.closest && e.target.closest('.tap-preview-sheet'))) close()
-                    return
-                  }
-                  if (e.target.closest('.tap-preview-sheet')) return // taps inside the sheet: nothing (Open handled above via navigate)
+                  if (!link || !matches(link)) return
                   e.preventDefault()
+                  e.stopPropagation()
                   show(link)
-                })
-
-                // "Open page" navigates and closes the sheet
-                document.addEventListener('click', (e) => {
-                  if (sheet.style.display === 'none') return
-                  if (e.target.closest && e.target.closest('.tap-preview-open')) { close(); return }
-                  if (!e.target.closest('.tap-preview-sheet')) close()
                 }, true)
               })()
             `,
