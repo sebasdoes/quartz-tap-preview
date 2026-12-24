@@ -1,0 +1,23 @@
+{
+  "name": "quartz-tap-preview",
+  "version": "1.0.0",
+  "description": "Quartz plugin: on touch devices, tapping internal links opens a preview sheet instead of navigating.",
+  "type": "module",
+  "license": "MIT",
+  "main": "dist/index.js",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "quartz",
+    "quartz-plugin",
+    "popover",
+    "mobile",
+    "glossary"
+  ]
+}
