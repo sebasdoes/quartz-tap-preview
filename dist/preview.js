@@ -17,8 +17,7 @@
     // fall back to defaults (previews on all internal links)
   }
 
-  const styleEl = document.createElement('style')
-  styleEl.textContent = '.tap-preview-sheet{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-height:62vh;border-top:1px solid var(--lightgray,#444);background:var(--light,#161618);color:var(--darkgray,#ddd);z-index:99998;padding:.9rem 1.1rem 1.4rem;box-shadow:0 -8px 30px rgba(0,0,0,.5);border-radius:14px 14px 0 0;}' +
+  const CSS = '.tap-preview-sheet{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;max-height:62vh;border-top:1px solid var(--lightgray,#444);background:var(--light,#161618);color:var(--darkgray,#ddd);z-index:99998;padding:.9rem 1.1rem 1.4rem;box-shadow:0 -8px 30px rgba(0,0,0,.5);border-radius:14px 14px 0 0;}' +
     '.tap-preview-sheet.centered{top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:70vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.6);}' +
     '.tap-preview-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.6rem;}' +
     '.tap-preview-head h2{margin:0;font-size:1.1rem;overflow-wrap:anywhere;}' +
@@ -26,6 +25,8 @@
     '.tap-preview-open:hover{color:var(--tertiary,#84a59d);border-color:var(--tertiary,#84a59d);}' +
     '.tap-preview-content{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;font-size:.95rem;line-height:1.5rem;}' +
     '.tap-preview-content article h1.article-title{display:none;}'
+  const styleEl = document.createElement('style')
+  styleEl.textContent = CSS
   document.head.appendChild(styleEl)
 
   if (!window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(hover: none)").matches) return
@@ -64,6 +65,14 @@
 
   async function show(link) {
     ensureAttached()
+    // The SPA router also rewrites the <head>, dropping the style element —
+    // carry the CSS inside the sheet itself so it survives any reattachment.
+    if (!sheet.querySelector('style.tap-preview-style')) {
+      const cssEl = document.createElement('style')
+      cssEl.className = 'tap-preview-style'
+      cssEl.textContent = CSS
+      sheet.prepend(cssEl)
+    }
     sheet.dataset.target = link.href
     sheet.innerHTML = '<div style="text-align:center;padding:1rem;color:var(--gray,#888)">Loading…</div>'
     sheet.style.display = 'block'
