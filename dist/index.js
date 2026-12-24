@@ -43,18 +43,11 @@ export function TapPreview(userOptions = {}) {
     },
 
     externalResources(ctx) {
-      // On subpath deployments (GitHub Pages /blog), resource `src` values are
-      // used as-is — plugins must prefix the configured baseUrl themselves.
-      const resolvedSrc = (() => {
-        try {
-          const base = ctx && ctx.cfg && ctx.cfg.baseUrl && typeof ctx.cfg.baseUrl === "object"
-            ? (ctx.cfg.baseUrl.toString() || "")
-            : ""
-          return base ? (base.endsWith("/") ? base + "static/plugins/quartz-tap-preview/preview.js" : base + "/static/plugins/quartz-tap-preview/preview.js") : scriptSrc
-        } catch (err) {
-          return scriptSrc
-        }
-      })()
+      // Resource srcs are used verbatim, so subpath deployments need the full
+      // URL. Quartz stores baseUrl without scheme/trailing slash
+      // ("sebasdoes.github.io/blog") — mirror Head.tsx's construction.
+      const base = ctx && ctx.cfg && ctx.cfg.baseUrl
+      const resolvedSrc = base ? `https://${base}/static/plugins/quartz-tap-preview/preview.js` : scriptSrc
 
       return {
         additionalHead: [
